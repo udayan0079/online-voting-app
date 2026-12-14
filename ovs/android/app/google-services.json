@@ -12,7 +12,12 @@
           "package_name": "com.example.ovs"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "338602350872-677qqsv07vcp7bfdjavt3hh602hss6gh.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAHFXFlrDmgC8LbeBRGPWugnu2qZ9IJThI"
@@ -20,7 +25,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "338602350872-677qqsv07vcp7bfdjavt3hh602hss6gh.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     },
@@ -31,7 +41,28 @@
           "package_name": "com.udayan.smartvote"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "338602350872-mfa4jd8uauolbpkq2rlgcn7bbrelffgf.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.udayan.smartvote",
+            "certificate_hash": "b34fe4a72b2b150d4662f029260ce980d87fc2ff"
+          }
+        },
+        {
+          "client_id": "338602350872-mqd44sh6qbuev3pgm3q6g53r1p92qd6s.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.udayan.smartvote",
+            "certificate_hash": "b2781d3aae9517ba3c5d454e7d94e78eefcd3cc3"
+          }
+        },
+        {
+          "client_id": "338602350872-677qqsv07vcp7bfdjavt3hh602hss6gh.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAHFXFlrDmgC8LbeBRGPWugnu2qZ9IJThI"
@@ -39,7 +70,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "338602350872-677qqsv07vcp7bfdjavt3hh602hss6gh.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

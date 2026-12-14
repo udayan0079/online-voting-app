@@ -1,17 +1,16 @@
-# 📱 SmartVote Mobile App Release (v2.0.1 - Play Store Edition, build 3)
+# 📱 SmartVote Mobile App Release (v2.0.2 - Play Store Edition, build 4)
 
-Unified Live Voting App for Company Elections, University Class Representative (CR) Elections, Club Polls, and Campus Voting (`com.udayan.smartvote`, `versionCode: 3`).
+Unified Live Voting App for Company Elections, University Class Representative (CR) Elections, Club Polls, and Campus Voting (`com.udayan.smartvote`, `versionCode: 4`).
 
-### ✨ What's New in v2.0.1
-- **Anti-Flicker Live Streams:** Cached Firestore streams and gapless asset rendering eliminate subtle screen auto-refresh flicker during live voting and countdowns.
-- **Web Google Sign-In Support:** Seamless `signInWithPopup` flow when running in Chrome (`flutter run -d chrome`).
-- **Fresh Release Artifact & Version Bump:** Bumped to `2.0.1+3` (`SmartVote-v2.0.1.apk`) so Android upgrades cleanly and GitHub serves the latest APK without CDN collisions.
+### ✨ What's New in v2.0.2
+- **Native Android Google Sign-In Fix:** Refreshed `google-services.json` OAuth clients (`default_web_client_id` + release/debug SHA-1s), configured `serverClientId` for Android Credential Manager, and removed the fallback browser redirect to `firebaseapp.com/__/auth/handler` so mobile Google Sign-In works directly in-app without `missing initial state` / `sessionStorage` errors.
+- **Anti-Flicker Live Streams & Web Google Sign-In:** Includes cached Firestore live streams (`v2.0.1`) and Chrome `signInWithPopup` support.
 
 ---
 
 ### 📥 Direct Download Links
-- 👉 **[Download SmartVote-v2.0.1.apk (Android Release APK, 55.89 MB)](https://github.com/udayan0079/online-voting-app/raw/main/apk/SmartVote-v2.0.1.apk)**
-- 👉 **[Download SmartVote-v2.0.1-playstore.aab (Google Play Console Bundle, 55.85 MB)](https://github.com/udayan0079/online-voting-app/raw/main/playstore_assets/SmartVote-v2.0.1-playstore.aab)**
+- 👉 **[Download SmartVote-v2.0.2.apk (Android Release APK, 55.89 MB)](https://github.com/udayan0079/online-voting-app/raw/main/apk/SmartVote-v2.0.2.apk)**
+- 👉 **[Download SmartVote-v2.0.2-playstore.aab (Google Play Console Bundle, 55.84 MB)](https://github.com/udayan0079/online-voting-app/raw/main/playstore_assets/SmartVote-v2.0.2-playstore.aab)**
 
 ---
 

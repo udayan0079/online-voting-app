@@ -16,11 +16,15 @@ import 'blockchain_service.dart';
 class VotingFirebaseService {
   static final FirebaseAuth _auth = FirebaseAuth.instance;
   static final FirebaseFirestore _db = FirebaseFirestore.instance;
+  static const String _androidWebClientId =
+      '338602350872-677qqsv07vcp7bfdjavt3hh602hss6gh.apps.googleusercontent.com';
   static bool _googleInitialized = false;
 
   static Future<void> _ensureGoogleInit() async {
     if (!_googleInitialized) {
-      await GoogleSignIn.instance.initialize();
+      await GoogleSignIn.instance.initialize(
+        serverClientId: kIsWeb ? null : _androidWebClientId,
+      );
       _googleInitialized = true;
     }
   }
@@ -136,66 +140,50 @@ class VotingFirebaseService {
   /// Continue with Google (Main Gmail Sign-In)
   static Future<Map<String, dynamic>> signInWithGoogle() async {
     try {
-      UserCredential? userCred;
+      final UserCredential userCred;
 
       if (kIsWeb) {
         // On Web browsers (Chrome/Edge), use Firebase Auth Google Popup directly
         // so no external google-signin-client_id meta tag is required.
-        userCred = await _signInWithGoogleProviderFallback();
+        userCred = await _signInWithGoogleWebPopup();
       } else {
+        // Always use native Google Sign-In / Credential Manager on mobile.
+        // Never fall back to Firebase signInWithProvider(), because launching Chrome
+        // Custom Tabs to firebaseapp.com/__/auth/handler triggers sessionStorage
+        // "missing initial state" errors on storage-partitioned Android browsers.
         try {
           await _ensureGoogleInit();
           final googleUser = await GoogleSignIn.instance.authenticate(
             scopeHint: const ['email', 'profile'],
           );
           final idToken = googleUser.authentication.idToken;
-          if (idToken != null) {
-            String? accessToken;
-            try {
-              final authz = await googleUser.authorizationClient.authorizationForScopes(
-                const ['email', 'profile'],
-              );
-              accessToken = authz?.accessToken;
-            } catch (_) {}
-
-            final credential = GoogleAuthProvider.credential(
-              idToken: idToken,
-              accessToken: accessToken,
-            );
-            userCred = await _auth.signInWithCredential(credential);
-          }
-        } on GoogleSignInException catch (gErr) {
-          if (gErr.code == GoogleSignInExceptionCode.canceled) {
-            final desc = (gErr.description ?? '').toLowerCase();
-            if (desc.contains('serverclientid') ||
-                desc.contains('developer') ||
-                desc.contains('config')) {
-              userCred = await _signInWithGoogleProviderFallback();
-            } else {
-              return {'success': false, 'canceled': true, 'message': 'Google sign-in canceled.'};
-            }
-          } else if (gErr.code == GoogleSignInExceptionCode.clientConfigurationError ||
-              gErr.code == GoogleSignInExceptionCode.unknownError) {
-            userCred = await _signInWithGoogleProviderFallback();
-          } else {
+          if (idToken == null || idToken.isEmpty) {
             return {
               'success': false,
-              'message': gErr.description ?? 'Google Sign-In failed (${gErr.code.name}).',
+              'message': 'Google Sign-In did not return an ID token. Please try again or use Gmail & Password below.',
             };
           }
-        } catch (err) {
-          final msg = err.toString().toLowerCase();
-          if (msg.contains('serverclientid') ||
-              msg.contains('configuration') ||
-              msg.contains('clientid') ||
-              msg.contains('apiexception: 10')) {
-            userCred = await _signInWithGoogleProviderFallback();
-          } else {
-            rethrow;
-          }
-        }
 
-        userCred ??= await _signInWithGoogleProviderFallback();
+          String? accessToken;
+          try {
+            final authz = await googleUser.authorizationClient.authorizationForScopes(
+              const ['email', 'profile'],
+            );
+            accessToken = authz?.accessToken;
+          } catch (_) {}
+
+          final credential = GoogleAuthProvider.credential(
+            idToken: idToken,
+            accessToken: accessToken,
+          );
+          userCred = await _auth.signInWithCredential(credential);
+        } on GoogleSignInException catch (gErr) {
+          if (gErr.code == GoogleSignInExceptionCode.canceled ||
+              gErr.code == GoogleSignInExceptionCode.interrupted) {
+            return {'success': false, 'canceled': true, 'message': 'Google sign-in canceled.'};
+          }
+          return {'success': false, 'message': _mapGoogleSignInError(gErr)};
+        }
       }
 
       final fbUser = userCred.user;
@@ -209,15 +197,29 @@ class VotingFirebaseService {
     }
   }
 
-  static Future<UserCredential> _signInWithGoogleProviderFallback() async {
+  static String _mapGoogleSignInError(GoogleSignInException gErr) {
+    final desc = (gErr.description ?? '').trim();
+    final lower = desc.toLowerCase();
+    if (lower.contains('no credential')) {
+      return 'No Google account is available on this device for 1-tap sign-in. '
+          'Please add a Gmail account in your phone Settings or sign in with Gmail & Password below.';
+    }
+    if (gErr.code == GoogleSignInExceptionCode.clientConfigurationError ||
+        gErr.code == GoogleSignInExceptionCode.providerConfigurationError) {
+      return 'Google Sign-In configuration error ($desc). Please verify Google provider is enabled in Firebase Console or use Gmail & Password.';
+    }
+    if (desc.isNotEmpty) {
+      return 'Google Sign-In failed: $desc';
+    }
+    return 'Google Sign-In failed (${gErr.code.name}). Please try again.';
+  }
+
+  static Future<UserCredential> _signInWithGoogleWebPopup() async {
     final provider = GoogleAuthProvider();
     provider.addScope('email');
     provider.addScope('profile');
     provider.setCustomParameters({'prompt': 'select_account'});
-    if (kIsWeb) {
-      return await _auth.signInWithPopup(provider);
-    }
-    return await _auth.signInWithProvider(provider);
+    return await _auth.signInWithPopup(provider);
   }
 
   /// Create account with Gmail + Password + Employee/Student ID

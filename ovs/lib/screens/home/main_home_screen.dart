@@ -938,7 +938,7 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           ),
           const SizedBox(height: 16),
           const Text(
-            'SmartVote v2.0.1 • com.udayan.smartvote',
+            'SmartVote v2.0.2 • com.udayan.smartvote',
             style: TextStyle(fontSize: 11, color: AppTheme.textMuted),
           ),
         ],
