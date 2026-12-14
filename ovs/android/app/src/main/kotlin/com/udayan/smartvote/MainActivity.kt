@@ -1,4 +1,4 @@
-package com.example.ovs
+package com.udayan.smartvote
 
 import io.flutter.embedding.android.FlutterActivity
 

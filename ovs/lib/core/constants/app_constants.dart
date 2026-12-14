@@ -1,41 +1,49 @@
-import 'package:flutter/foundation.dart';
-import 'dart:io' show Platform;
-
 class AppConstants {
-  static const String appName = 'SmartVote Corporate';
-  static const String appTagline = 'Secure Multi-Tenant Enterprise Voting System';
+  static const String appName = 'SmartVote';
+  static const String appTagline = 'Live Company & Campus Elections';
 
-  // Dynamic Base URL detection for Android Emulator vs Windows/Web/Device
-  static String get defaultBaseUrl {
-    if (kIsWeb) {
-      return 'http://127.0.0.1:5000/api';
-    }
-    try {
-      if (Platform.isAndroid) {
-        // Android emulator maps host machine to 10.0.2.2
-        return 'http://10.0.2.2:5000/api';
-      }
-    } catch (_) {}
-    return 'http://127.0.0.1:5000/api';
-  }
-
-  // Storage Keys
+  // Legacy backend API support keys
+  static String get defaultBaseUrl => 'http://127.0.0.1:5000/api';
   static const String keyToken = 'auth_token';
   static const String keyUserData = 'user_data';
   static const String keyOrgData = 'org_data';
   static const String keyLastOrgCode = 'last_org_code';
   static const String keyCustomBaseUrl = 'custom_base_url';
+  static const String keyRecentElectionCodes = 'recent_election_codes';
 
-  // Common Election Categories / Sub-types
+  // Election Types
+  static const List<String> electionTypes = [
+    'Company Election',
+    'Class / CR Election',
+    'Club & Society',
+    'General Poll',
+  ];
+
+  // Popular Election Categories
   static const List<String> popularCategories = [
-    'HR Representative',
     'Class Representative (CR)',
+    'HR Representative',
+    'Team Lead',
     'President',
-    'Prime Minister',
-    'Member of Parliament (MP)',
-    'Department Head',
     'General Secretary',
-    'Employee Union Leader',
+    'Department Head',
     'Board Director',
+    'Student Council',
+    'Club Captain',
+    'Union Leader',
+  ];
+
+  // Candidate Preset Corporate/Campus Symbols
+  static const List<String> presetSymbols = [
+    'Star',
+    'Shield',
+    'Eagle',
+    'Rocket',
+    'Crown',
+    'Diamond',
+    'Torch',
+    'Book',
+    'Trophy',
+    'Globe',
   ];
 }

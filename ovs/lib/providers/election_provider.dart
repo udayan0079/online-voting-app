@@ -1,129 +1,102 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
-import '../core/services/firebase_service.dart';
-import '../core/storage/storage_service.dart';
+import '../core/services/voting_firebase_service.dart';
 import '../models/election_model.dart';
+import '../models/user_model.dart';
 
 class ElectionProvider extends ChangeNotifier {
-  List<ElectionModel> _elections = [];
-  ElectionModel? _selectedElection;
   bool _isLoading = false;
   String? _errorMessage;
-  String _currentFilter = 'ALL';
-  StreamSubscription? _sub;
 
-  List<ElectionModel> get elections => _elections;
-  ElectionModel? get selectedElection => _selectedElection;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
-  String get currentFilter => _currentFilter;
 
-  List<ElectionModel> get activeElections =>
-      _elections.where((e) => e.isActive).toList();
-
-  List<ElectionModel> get upcomingElections =>
-      _elections.where((e) => e.isUpcoming).toList();
-
-  List<ElectionModel> get completedElections =>
-      _elections.where((e) => e.isCompleted).toList();
-
-  @override
-  void dispose() {
-    _sub?.cancel();
-    super.dispose();
-  }
-
-  void setFilter(String filter) {
-    _currentFilter = filter;
+  void clearError() {
+    _errorMessage = null;
     notifyListeners();
   }
 
-  Future<void> fetchElections({String? status, String? category}) async {
-    final org = StorageService.getOrganization();
-    final user = StorageService.getUser();
-    if (org == null) return;
+  Stream<List<ElectionModel>> streamHostedElections(UserModel user) {
+    return VotingFirebaseService.streamMyHostedElections(
+      uid: user.uid,
+      memberId: user.memberId,
+    );
+  }
 
+  Stream<List<ElectionModel>> streamJoinedElections(UserModel user) {
+    return VotingFirebaseService.streamJoinedElections(
+      uid: user.uid,
+      memberId: user.memberId,
+    );
+  }
+
+  Stream<ElectionModel?> streamElectionDetail(String electionCode, UserModel user) {
+    return VotingFirebaseService.streamElectionByCode(
+      electionCode,
+      uid: user.uid,
+      memberId: user.memberId,
+    );
+  }
+
+  Future<Map<String, dynamic>> searchElectionByCode(String code, {String? uid}) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
-    _sub?.cancel();
-    _sub = FirebaseService.streamElections(org.orgCode, user?.companyId ?? '').listen((list) {
-      _isLoading = false;
-      var filtered = list;
-
-      if (category != null && category.isNotEmpty) {
-        filtered = filtered.where((e) => e.category.toLowerCase() == category.toLowerCase()).toList();
-      }
-
-      if (status != null && status != 'ALL') {
-        filtered = filtered.where((e) => e.status == status).toList();
-      }
-
-      _elections = filtered;
-      notifyListeners();
-    }, onError: (err) {
-      _isLoading = false;
-      _errorMessage = err.toString();
-      notifyListeners();
-    });
-  }
-
-  Future<ElectionModel?> fetchElectionById(String id) async {
-    final org = StorageService.getOrganization();
-    final user = StorageService.getUser();
-    if (org == null) return null;
-
-    final el = await FirebaseService.getElectionById(org.orgCode, id, user?.companyId ?? '');
-    _selectedElection = el;
+    final res = await VotingFirebaseService.searchElectionByCode(code, currentUid: uid);
+    _isLoading = false;
+    if (res['success'] != true) {
+      _errorMessage = res['message']?.toString();
+    }
     notifyListeners();
-    return el;
+    return res;
   }
 
-  Future<bool> createElection({
+  Future<Map<String, dynamic>> createElection({
+    required UserModel creator,
     required String title,
+    required String electionType,
     required String category,
+    required String organizationName,
     required String description,
     required DateTime startTime,
     required DateTime endTime,
     required List<Map<String, dynamic>> candidates,
+    required List<Map<String, String>> allowedVoters,
   }) async {
-    final org = StorageService.getOrganization();
-    if (org == null) return false;
-
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
 
-    final success = await FirebaseService.createElection(
-      orgCode: org.orgCode,
+    final res = await VotingFirebaseService.createElection(
+      creator: creator,
       title: title,
+      electionType: electionType,
       category: category,
+      organizationName: organizationName,
       description: description,
       startTime: startTime,
       endTime: endTime,
       candidates: candidates,
+      allowedVoters: allowedVoters,
     );
 
     _isLoading = false;
-    if (success) {
-      await fetchElections();
+    if (res['success'] != true) {
+      _errorMessage = res['message']?.toString();
     }
     notifyListeners();
-    return success;
+    return res;
   }
 
-  Future<bool> closeElection(String id) async {
-    final org = StorageService.getOrganization();
-    if (org == null) return false;
-
-    return await FirebaseService.closeElectionEarly(org.orgCode, id);
+  Future<bool> closeElectionEarly(String electionCode) async {
+    return await VotingFirebaseService.closeElectionEarly(electionCode);
   }
 
-  Future<bool> deleteElection(String id) async {
-    final org = StorageService.getOrganization();
-    if (org == null) return false;
+  Future<bool> extendElectionTime(String electionCode, DateTime newEndTime) async {
+    return await VotingFirebaseService.extendElectionTime(electionCode, newEndTime);
+  }
 
-    return await FirebaseService.deleteElection(org.orgCode, id);
+  Future<bool> deleteElection(String electionCode) async {
+    return await VotingFirebaseService.deleteElection(electionCode);
   }
 }

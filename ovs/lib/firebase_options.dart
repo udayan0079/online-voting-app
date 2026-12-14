@@ -57,7 +57,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyAHFXFlrDmgC8LbeBRGPWugnu2qZ9IJThI',
-    appId: '1:338602350872:android:08f1283b9568f7e13fe66d',
+    appId: '1:338602350872:android:3d0efc062b64682e3fe66d',
     messagingSenderId: '338602350872',
     projectId: 'smartvote-corp-2026',
     storageBucket: 'smartvote-corp-2026.firebasestorage.app',

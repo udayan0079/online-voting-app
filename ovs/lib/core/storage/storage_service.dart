@@ -18,7 +18,7 @@ class StorageService {
     return _prefs!;
   }
 
-  // Token
+  // Token / Session Marker
   static Future<void> saveToken(String token) async {
     await prefs.setString(AppConstants.keyToken, token);
   }
@@ -32,7 +32,7 @@ class StorageService {
     return token != null && token.isNotEmpty;
   }
 
-  // User
+  // Cached User Profile
   static Future<void> saveUser(UserModel user) async {
     await prefs.setString(AppConstants.keyUserData, jsonEncode(user.toJson()));
   }
@@ -47,7 +47,29 @@ class StorageService {
     }
   }
 
-  // Organization
+  // Recently Searched / Joined Election Codes
+  static List<String> getRecentElectionCodes() {
+    return prefs.getStringList(AppConstants.keyRecentElectionCodes) ?? [];
+  }
+
+  static Future<void> addRecentElectionCode(String code) async {
+    final clean = code.trim().toUpperCase();
+    if (clean.isEmpty) return;
+    final list = getRecentElectionCodes().where((c) => c != clean).toList();
+    list.insert(0, clean);
+    if (list.length > 20) {
+      list.removeRange(20, list.length);
+    }
+    await prefs.setStringList(AppConstants.keyRecentElectionCodes, list);
+  }
+
+  static Future<void> removeRecentElectionCode(String code) async {
+    final clean = code.trim().toUpperCase();
+    final list = getRecentElectionCodes().where((c) => c != clean).toList();
+    await prefs.setStringList(AppConstants.keyRecentElectionCodes, list);
+  }
+
+  // Organization (backward compatibility)
   static Future<void> saveOrganization(OrganizationModel org) async {
     await prefs.setString(AppConstants.keyOrgData, jsonEncode(org.toJson()));
     await prefs.setString(AppConstants.keyLastOrgCode, org.orgCode);
@@ -67,7 +89,7 @@ class StorageService {
     return prefs.getString(AppConstants.keyLastOrgCode);
   }
 
-  // Custom Base URL
+  // Custom Base URL (AI / backend fallback)
   static Future<void> saveBaseUrl(String url) async {
     await prefs.setString(AppConstants.keyCustomBaseUrl, url);
   }
@@ -89,7 +111,7 @@ class StorageService {
     return prefs.getString('pref_guide_language') ?? 'en';
   }
 
-  // Gemini API Key for Real-Time Autonomous AI Reasoning
+  // Gemini API Key for AI Assistant
   static Future<void> saveGeminiApiKey(String apiKey) async {
     await prefs.setString('pref_gemini_api_key', apiKey.trim());
   }
@@ -98,18 +120,18 @@ class StorageService {
     return prefs.getString('pref_gemini_api_key') ?? '';
   }
 
-  // Clear Session
+  // Clear Auth Session while keeping device preferences
   static Future<void> clearSession() async {
-    final savedOrgCode = getLastOrgCode();
     final customUrl = prefs.getString(AppConstants.keyCustomBaseUrl);
     final guideLang = getGuideLanguage();
+    final geminiKey = getGeminiApiKey();
     await prefs.clear();
-    if (savedOrgCode != null) {
-      await prefs.setString(AppConstants.keyLastOrgCode, savedOrgCode);
-    }
     if (customUrl != null) {
       await prefs.setString(AppConstants.keyCustomBaseUrl, customUrl);
     }
     await prefs.setString('pref_guide_language', guideLang);
+    if (geminiKey.isNotEmpty) {
+      await prefs.setString('pref_gemini_api_key', geminiKey);
+    }
   }
 }

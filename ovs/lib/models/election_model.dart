@@ -1,34 +1,50 @@
 import 'candidate_model.dart';
 
 class ElectionModel {
-  final String id;
+  final String id; // Same as unique electionCode (uppercase)
+  final String electionCode;
   final String title;
-  final String category;
+  final String electionType; // Company Election, Class / CR Election, etc.
+  final String category; // HR Representative, Class Representative (CR), etc.
+  final String organizationName;
   final String description;
+  final String creatorUid;
+  final String creatorName;
+  final String creatorEmail;
   final DateTime startTime;
   final DateTime endTime;
   final List<CandidateModel> candidates;
   final int totalVotes;
+  final int allowedVoterCount;
   final String status; // 'UPCOMING', 'ACTIVE', 'COMPLETED'
+  final bool isManualClosed;
   final bool hasVoted;
   final String? voteReceipt;
-  final bool isManualClosed;
+  final bool isUserAllowed;
   final CandidateModel? winner;
   final bool isTie;
 
   ElectionModel({
     required this.id,
+    required this.electionCode,
     required this.title,
+    this.electionType = 'Company Election',
     required this.category,
+    this.organizationName = '',
     this.description = '',
+    this.creatorUid = '',
+    this.creatorName = '',
+    this.creatorEmail = '',
     required this.startTime,
     required this.endTime,
     required this.candidates,
     this.totalVotes = 0,
+    this.allowedVoterCount = 0,
     required this.status,
+    this.isManualClosed = false,
     this.hasVoted = false,
     this.voteReceipt,
-    this.isManualClosed = false,
+    this.isUserAllowed = false,
     this.winner,
     this.isTie = false,
   });
@@ -42,42 +58,15 @@ class ElectionModel {
     if (now.isBefore(startTime)) {
       return startTime.difference(now);
     }
-    if (now.isBefore(endTime)) {
+    if (now.isBefore(endTime) && !isManualClosed) {
       return endTime.difference(now);
     }
     return Duration.zero;
   }
 
-  factory ElectionModel.fromJson(Map<String, dynamic> json) {
-    final candidatesList = (json['candidates'] as List? ?? [])
-        .map((c) => CandidateModel.fromJson(c))
-        .toList();
-
-    CandidateModel? winnerCandidate;
-    if (json['resultSummary'] != null && json['resultSummary']['winner'] != null) {
-      winnerCandidate = CandidateModel.fromJson(json['resultSummary']['winner']);
-    }
-
-    String? receipt;
-    if (json['userVoteRecord'] != null && json['userVoteRecord']['receipt'] != null) {
-      receipt = json['userVoteRecord']['receipt'];
-    }
-
-    return ElectionModel(
-      id: json['id'] ?? json['_id'] ?? '',
-      title: json['title'] ?? '',
-      category: json['category'] ?? '',
-      description: json['description'] ?? '',
-      startTime: DateTime.tryParse(json['startTime'] ?? '') ?? DateTime.now(),
-      endTime: DateTime.tryParse(json['endTime'] ?? '') ?? DateTime.now(),
-      candidates: candidatesList,
-      totalVotes: (json['totalVotes'] ?? 0) is int ? json['totalVotes'] : int.tryParse(json['totalVotes'].toString()) ?? 0,
-      status: (json['status'] ?? 'UPCOMING').toString().toUpperCase(),
-      hasVoted: json['hasVoted'] == true,
-      voteReceipt: receipt,
-      isManualClosed: json['isManualClosed'] == true,
-      winner: winnerCandidate,
-      isTie: json['resultSummary']?['isTie'] == true,
-    );
+  double get turnoutPercentage {
+    if (allowedVoterCount <= 0) return 0;
+    final pct = (totalVotes / allowedVoterCount) * 100;
+    return pct > 100 ? 100 : pct;
   }
 }

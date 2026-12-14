@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:provider/provider.dart';
 import '../../core/constants/app_theme.dart';
 import '../../core/services/blockchain_service.dart';
 import '../../models/blockchain_model.dart';
-import '../../providers/auth_provider.dart';
 
 class BlockchainExplorerScreen extends StatefulWidget {
-  const BlockchainExplorerScreen({super.key});
+  final String electionCode;
+
+  const BlockchainExplorerScreen({super.key, required this.electionCode});
 
   @override
   State<BlockchainExplorerScreen> createState() => _BlockchainExplorerScreenState();
@@ -107,9 +107,7 @@ class _BlockchainExplorerScreenState extends State<BlockchainExplorerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final auth = Provider.of<AuthProvider>(context);
-    final org = auth.currentOrg;
-    final orgCode = org?.orgCode ?? 'UDU007';
+    final code = widget.electionCode.trim().toUpperCase();
 
     return Scaffold(
       backgroundColor: AppTheme.bgLight,
@@ -118,18 +116,18 @@ class _BlockchainExplorerScreenState extends State<BlockchainExplorerScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Blockchain Ledger Explorer',
+              'Blockchain Audit Ledger',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
             ),
             Text(
-              'ORG CODE: $orgCode • SHA-256 IMMUTABLE LEDGER',
+              'ELECTION CODE: $code • SHA-256 SEALED',
               style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.accent),
             ),
           ],
         ),
       ),
       body: StreamBuilder<List<BlockchainBlock>>(
-        stream: BlockchainService.streamChain(orgCode),
+        stream: BlockchainService.streamChain(code),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
@@ -139,19 +137,17 @@ class _BlockchainExplorerScreenState extends State<BlockchainExplorerScreen> {
 
           // Auto-init Genesis Block if none
           if (chain.isEmpty) {
-            BlockchainService.ensureGenesisBlock(orgCode);
+            BlockchainService.ensureGenesisBlock(code);
           }
 
           final filtered = chain.where((block) {
             if (_searchQuery.isEmpty) return true;
             final q = _searchQuery.toLowerCase();
             final receipt = block.voteData['receiptCode']?.toString().toLowerCase() ?? '';
-            final candidate = block.voteData['candidateName']?.toString().toLowerCase() ?? '';
             final election = block.voteData['electionTitle']?.toString().toLowerCase() ?? '';
             final idxStr = block.index.toString();
             final hash = block.hash.toLowerCase();
             return receipt.contains(q) ||
-                candidate.contains(q) ||
                 election.contains(q) ||
                 idxStr == q ||
                 hash.contains(q);
@@ -433,10 +429,10 @@ class _BlockchainExplorerScreenState extends State<BlockchainExplorerScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text('Selected Candidate:', style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
-                            Text(
-                              block.voteData['candidateName']?.toString() ?? 'N/A',
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.textMain),
+                            const Text('Ballot Privacy:', style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
+                            const Text(
+                              'Encrypted Secret Ballot',
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppTheme.success),
                             ),
                           ],
                         ),

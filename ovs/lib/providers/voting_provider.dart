@@ -1,59 +1,44 @@
 import 'package:flutter/material.dart';
-import '../core/services/firebase_service.dart';
-import '../core/storage/storage_service.dart';
+import '../core/services/voting_firebase_service.dart';
+import '../models/user_model.dart';
 
 class VotingProvider extends ChangeNotifier {
-  bool _isSubmitting = false;
-  String? _lastReceipt;
+  bool _isCasting = false;
   String? _errorMessage;
 
-  bool get isSubmitting => _isSubmitting;
-  String? get lastReceipt => _lastReceipt;
+  bool get isCasting => _isCasting;
   String? get errorMessage => _errorMessage;
 
-  void reset() {
-    _isSubmitting = false;
-    _lastReceipt = null;
-    _errorMessage = null;
-  }
-
   Future<Map<String, dynamic>> castVote({
-    required String electionId,
+    required String electionCode,
     required String candidateId,
+    required UserModel voter,
   }) async {
-    final org = StorageService.getOrganization();
-    final user = StorageService.getUser();
-    if (org == null || user == null) {
-      return {'success': false, 'message': 'User session expired. Please sign in again.'};
-    }
-
-    _isSubmitting = true;
+    _isCasting = true;
     _errorMessage = null;
     notifyListeners();
 
-    final res = await FirebaseService.castVote(
-      orgCode: org.orgCode,
-      electionId: electionId,
-      voterCompanyId: user.companyId,
+    final res = await VotingFirebaseService.castVote(
+      electionCode: electionCode,
       candidateId: candidateId,
+      voter: voter,
     );
 
-    _isSubmitting = false;
-
-    if (res['success'] == true) {
-      _lastReceipt = res['receipt'];
-      notifyListeners();
-    } else {
-      _errorMessage = res['message'];
-      notifyListeners();
+    _isCasting = false;
+    if (res['success'] != true) {
+      _errorMessage = res['message']?.toString();
     }
+    notifyListeners();
     return res;
   }
 
-  Future<Map<String, dynamic>> verifyReceipt(String receipt) async {
-    return {
-      'success': true,
-      'message': 'Receipt $receipt verified on Firebase ledger.',
-    };
+  Future<Map<String, dynamic>> verifyReceipt({
+    required String receiptCode,
+    String? electionCode,
+  }) async {
+    return await VotingFirebaseService.verifyReceipt(
+      receiptCode: receiptCode,
+      electionCode: electionCode,
+    );
   }
 }

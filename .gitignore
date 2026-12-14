@@ -28,3 +28,10 @@ ovs/.dart_tool/
 # Logs & temp
 *.log
 *.tmp
+
+# Play Store signing keys (keep local & private)
+*.jks
+*.keystore
+**/key.properties
+ovs/android/key.properties
+ovs/android/app/upload-keystore.jks

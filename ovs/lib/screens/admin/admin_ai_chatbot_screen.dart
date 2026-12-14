@@ -103,15 +103,15 @@ class _AdminAiChatbotScreenState extends State<AdminAiChatbotScreen> {
     _scrollToBottom();
 
     final auth = Provider.of<AuthProvider>(context, listen: false);
-    final org = auth.currentOrg;
+    final user = auth.currentUser;
 
     // Simulate smart thinking transition for realistic feel
     await Future.delayed(const Duration(milliseconds: 350));
 
     final aiResponse = await AiBotService.getAiResponse(
       query: text,
-      currentOrgCode: org?.orgCode,
-      currentOrgName: org?.name,
+      currentOrgCode: user?.memberId,
+      currentOrgName: user?.organization,
     );
 
     if (mounted) {
