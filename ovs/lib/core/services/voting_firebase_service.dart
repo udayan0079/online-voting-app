@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../../models/allowed_voter_model.dart';
 import '../../models/candidate_model.dart';
@@ -52,6 +53,13 @@ class VotingFirebaseService {
           return 'Network error. Please check your internet connection.';
         case 'too-many-requests':
           return 'Too many attempts. Please wait a moment and try again.';
+        case 'popup-closed-by-user':
+        case 'cancelled-popup-request':
+          return 'Google sign-in popup was closed before completing.';
+        case 'popup-blocked':
+          return 'Browser blocked the Google sign-in popup. Please allow popups for localhost.';
+        case 'unauthorized-domain':
+          return 'Add this domain to Firebase Console -> Authentication -> Settings -> Authorized domains.';
         default:
           final msg = e.message ?? e.code;
           if (msg.contains('CONFIGURATION_NOT_FOUND')) {
@@ -130,58 +138,65 @@ class VotingFirebaseService {
     try {
       UserCredential? userCred;
 
-      try {
-        await _ensureGoogleInit();
-        final googleUser = await GoogleSignIn.instance.authenticate(
-          scopeHint: const ['email', 'profile'],
-        );
-        final idToken = googleUser.authentication.idToken;
-        if (idToken != null) {
-          String? accessToken;
-          try {
-            final authz = await googleUser.authorizationClient.authorizationForScopes(
-              const ['email', 'profile'],
-            );
-            accessToken = authz?.accessToken;
-          } catch (_) {}
-
-          final credential = GoogleAuthProvider.credential(
-            idToken: idToken,
-            accessToken: accessToken,
+      if (kIsWeb) {
+        // On Web browsers (Chrome/Edge), use Firebase Auth Google Popup directly
+        // so no external google-signin-client_id meta tag is required.
+        userCred = await _signInWithGoogleProviderFallback();
+      } else {
+        try {
+          await _ensureGoogleInit();
+          final googleUser = await GoogleSignIn.instance.authenticate(
+            scopeHint: const ['email', 'profile'],
           );
-          userCred = await _auth.signInWithCredential(credential);
-        }
-      } on GoogleSignInException catch (gErr) {
-        if (gErr.code == GoogleSignInExceptionCode.canceled) {
-          // On Android Credential Manager without client_type 3 Web OAuth client,
-          // fallback cleanly only when configuration issue is indicated; otherwise respect user cancel.
-          final desc = (gErr.description ?? '').toLowerCase();
-          if (desc.contains('serverclientid') ||
-              desc.contains('developer') ||
-              desc.contains('config')) {
+          final idToken = googleUser.authentication.idToken;
+          if (idToken != null) {
+            String? accessToken;
+            try {
+              final authz = await googleUser.authorizationClient.authorizationForScopes(
+                const ['email', 'profile'],
+              );
+              accessToken = authz?.accessToken;
+            } catch (_) {}
+
+            final credential = GoogleAuthProvider.credential(
+              idToken: idToken,
+              accessToken: accessToken,
+            );
+            userCred = await _auth.signInWithCredential(credential);
+          }
+        } on GoogleSignInException catch (gErr) {
+          if (gErr.code == GoogleSignInExceptionCode.canceled) {
+            final desc = (gErr.description ?? '').toLowerCase();
+            if (desc.contains('serverclientid') ||
+                desc.contains('developer') ||
+                desc.contains('config')) {
+              userCred = await _signInWithGoogleProviderFallback();
+            } else {
+              return {'success': false, 'canceled': true, 'message': 'Google sign-in canceled.'};
+            }
+          } else if (gErr.code == GoogleSignInExceptionCode.clientConfigurationError ||
+              gErr.code == GoogleSignInExceptionCode.unknownError) {
             userCred = await _signInWithGoogleProviderFallback();
           } else {
-            return {'success': false, 'canceled': true, 'message': 'Google sign-in canceled.'};
+            return {
+              'success': false,
+              'message': gErr.description ?? 'Google Sign-In failed (${gErr.code.name}).',
+            };
           }
-        } else if (gErr.code == GoogleSignInExceptionCode.clientConfigurationError ||
-            gErr.code == GoogleSignInExceptionCode.unknownError) {
-          userCred = await _signInWithGoogleProviderFallback();
-        } else {
-          return {
-            'success': false,
-            'message': gErr.description ?? 'Google Sign-In failed (${gErr.code.name}).',
-          };
+        } catch (err) {
+          final msg = err.toString().toLowerCase();
+          if (msg.contains('serverclientid') ||
+              msg.contains('configuration') ||
+              msg.contains('clientid') ||
+              msg.contains('apiexception: 10')) {
+            userCred = await _signInWithGoogleProviderFallback();
+          } else {
+            rethrow;
+          }
         }
-      } catch (err) {
-        final msg = err.toString().toLowerCase();
-        if (msg.contains('serverclientid') || msg.contains('configuration') || msg.contains('apiexception: 10')) {
-          userCred = await _signInWithGoogleProviderFallback();
-        } else {
-          rethrow;
-        }
-      }
 
-      userCred ??= await _signInWithGoogleProviderFallback();
+        userCred ??= await _signInWithGoogleProviderFallback();
+      }
 
       final fbUser = userCred.user;
       if (fbUser == null) {
@@ -199,6 +214,9 @@ class VotingFirebaseService {
     provider.addScope('email');
     provider.addScope('profile');
     provider.setCustomParameters({'prompt': 'select_account'});
+    if (kIsWeb) {
+      return await _auth.signInWithPopup(provider);
+    }
     return await _auth.signInWithProvider(provider);
   }
 
@@ -379,10 +397,12 @@ class VotingFirebaseService {
   }
 
   static Future<void> signOut() async {
-    try {
-      await _ensureGoogleInit();
-      await GoogleSignIn.instance.signOut();
-    } catch (_) {}
+    if (!kIsWeb) {
+      try {
+        await _ensureGoogleInit();
+        await GoogleSignIn.instance.signOut();
+      } catch (_) {}
+    }
     try {
       await _auth.signOut();
     } catch (_) {}
