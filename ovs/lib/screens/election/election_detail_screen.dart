@@ -30,14 +30,49 @@ class ElectionDetailScreen extends StatefulWidget {
 class _ElectionDetailScreenState extends State<ElectionDetailScreen> {
   String? _selectedCandidateId;
   Timer? _statusRefreshTimer;
+  Stream<ElectionModel?>? _electionStream;
+  String? _streamKey;
+  ElectionModel? _cachedElection;
+  String? _lastComputedStatus;
+
+  String _computeLiveStatus(ElectionModel el) {
+    final now = DateTime.now();
+    if (el.isManualClosed || !now.isBefore(el.endTime)) {
+      return 'COMPLETED';
+    } else if (!now.isBefore(el.startTime)) {
+      return 'ACTIVE';
+    }
+    return 'UPCOMING';
+  }
 
   @override
   void initState() {
     super.initState();
-    // Re-evaluate live start/end state every second cleanly while screen is visible
-    _statusRefreshTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (mounted) setState(() {});
+    // Silently watch status transitions (UPCOMING -> ACTIVE -> COMPLETED) without rebuilding until state actually changes
+    _statusRefreshTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      final current = _cachedElection;
+      if (!mounted || current == null) return;
+      final newStatus = _computeLiveStatus(current);
+      if (newStatus != _lastComputedStatus) {
+        setState(() {
+          _lastComputedStatus = newStatus;
+        });
+      }
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final user = Provider.of<AuthProvider>(context).currentUser;
+    if (user != null) {
+      final newKey = '${widget.electionCode.toUpperCase()}_${user.uid}_${user.memberId}';
+      if (_streamKey != newKey) {
+        _streamKey = newKey;
+        _electionStream = Provider.of<ElectionProvider>(context, listen: false)
+            .streamElectionDetail(widget.electionCode, user);
+      }
+    }
   }
 
   @override
@@ -295,7 +330,6 @@ class _ElectionDetailScreenState extends State<ElectionDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = Provider.of<AuthProvider>(context);
-    final electionProvider = Provider.of<ElectionProvider>(context);
     final votingProvider = Provider.of<VotingProvider>(context);
     final user = auth.currentUser;
 
@@ -319,13 +353,18 @@ class _ElectionDetailScreenState extends State<ElectionDetailScreen> {
         ],
       ),
       body: StreamBuilder<ElectionModel?>(
-        stream: electionProvider.streamElectionDetail(widget.electionCode, user),
+        stream: _electionStream,
+        initialData: _cachedElection,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+          if (snapshot.hasData) {
+            _cachedElection = snapshot.data;
+          }
+
+          final el = snapshot.data ?? _cachedElection;
+          if (el == null && snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final el = snapshot.data;
           if (el == null) {
             return Center(
               child: Padding(
@@ -352,13 +391,8 @@ class _ElectionDetailScreenState extends State<ElectionDetailScreen> {
           }
 
           // Re-compute live status cleanly against current local time
-          final now = DateTime.now();
-          String liveStatus = 'UPCOMING';
-          if (el.isManualClosed || !now.isBefore(el.endTime)) {
-            liveStatus = 'COMPLETED';
-          } else if (!now.isBefore(el.startTime)) {
-            liveStatus = 'ACTIVE';
-          }
+          final liveStatus = _computeLiveStatus(el);
+          _lastComputedStatus = liveStatus;
           final isLive = liveStatus == 'ACTIVE';
           final isUpcoming = liveStatus == 'UPCOMING';
           final isCompleted = liveStatus == 'COMPLETED';
@@ -854,12 +888,12 @@ class _ElectionDetailScreenState extends State<ElectionDetailScreen> {
     try {
       if (src.startsWith('data:image') || src.contains(';base64,')) {
         final b64 = src.contains(';base64,') ? src.split(';base64,').last : src;
-        return Image.memory(base64Decode(b64), width: 68, height: 68, fit: BoxFit.cover);
+        return Image.memory(base64Decode(b64), width: 68, height: 68, fit: BoxFit.cover, gaplessPlayback: true);
       }
       if (src.startsWith('http')) {
-        return Image.network(src, width: 68, height: 68, fit: BoxFit.cover);
+        return Image.network(src, width: 68, height: 68, fit: BoxFit.cover, gaplessPlayback: true);
       }
-      return Image.memory(base64Decode(src), width: 68, height: 68, fit: BoxFit.cover);
+      return Image.memory(base64Decode(src), width: 68, height: 68, fit: BoxFit.cover, gaplessPlayback: true);
     } catch (_) {
       return const Icon(Icons.emoji_events_rounded, color: Colors.amber, size: 36);
     }

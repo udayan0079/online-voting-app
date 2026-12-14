@@ -275,7 +275,8 @@ class CandidateTile extends StatelessWidget {
           width: width,
           height: height,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => const Icon(Icons.person, color: AppTheme.textMuted),
+          gaplessPlayback: true,
+          errorBuilder: (_, _, _) => const Icon(Icons.person, color: AppTheme.textMuted),
         );
       } else if (src.startsWith('http://') || src.startsWith('https://')) {
         image = Image.network(
@@ -283,7 +284,8 @@ class CandidateTile extends StatelessWidget {
           width: width,
           height: height,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => const Icon(Icons.person, color: AppTheme.textMuted),
+          gaplessPlayback: true,
+          errorBuilder: (_, _, _) => const Icon(Icons.person, color: AppTheme.textMuted),
         );
       } else {
         // Raw Base64 string fallback
@@ -293,7 +295,8 @@ class CandidateTile extends StatelessWidget {
           width: width,
           height: height,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => const Icon(Icons.person, color: AppTheme.textMuted),
+          gaplessPlayback: true,
+          errorBuilder: (_, _, _) => const Icon(Icons.person, color: AppTheme.textMuted),
         );
       }
     } catch (_) {

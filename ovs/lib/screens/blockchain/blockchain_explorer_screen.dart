@@ -16,6 +16,16 @@ class BlockchainExplorerScreen extends StatefulWidget {
 class _BlockchainExplorerScreenState extends State<BlockchainExplorerScreen> {
   String _searchQuery = '';
   final TextEditingController _searchCtrl = TextEditingController();
+  late final Stream<List<BlockchainBlock>> _chainStream;
+  List<BlockchainBlock>? _cachedChain;
+
+  @override
+  void initState() {
+    super.initState();
+    final code = widget.electionCode.trim().toUpperCase();
+    _chainStream = BlockchainService.streamChain(code);
+    BlockchainService.ensureGenesisBlock(code);
+  }
 
   @override
   void dispose() {
@@ -127,18 +137,18 @@ class _BlockchainExplorerScreenState extends State<BlockchainExplorerScreen> {
         ),
       ),
       body: StreamBuilder<List<BlockchainBlock>>(
-        stream: BlockchainService.streamChain(code),
+        stream: _chainStream,
+        initialData: _cachedChain,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+          if (snapshot.hasData) {
+            _cachedChain = snapshot.data;
+          }
+          final data = snapshot.data ?? _cachedChain;
+          if (data == null && snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final chain = snapshot.data ?? [];
-
-          // Auto-init Genesis Block if none
-          if (chain.isEmpty) {
-            BlockchainService.ensureGenesisBlock(code);
-          }
+          final chain = data ?? [];
 
           final filtered = chain.where((block) {
             if (_searchQuery.isEmpty) return true;

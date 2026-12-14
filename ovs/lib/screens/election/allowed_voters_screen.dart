@@ -22,6 +22,14 @@ class _AllowedVotersScreenState extends State<AllowedVotersScreen> {
   String _filter = 'ALL'; // ALL, VOTED, PENDING
   String _search = '';
   final _searchCtrl = TextEditingController();
+  late final Stream<List<AllowedVoterModel>> _allowedStream;
+  List<AllowedVoterModel>? _cachedVoters;
+
+  @override
+  void initState() {
+    super.initState();
+    _allowedStream = VotingFirebaseService.streamAllowedVoters(widget.electionCode);
+  }
 
   @override
   void dispose() {
@@ -178,13 +186,18 @@ class _AllowedVotersScreenState extends State<AllowedVotersScreen> {
         ],
       ),
       body: StreamBuilder<List<AllowedVoterModel>>(
-        stream: VotingFirebaseService.streamAllowedVoters(widget.electionCode),
+        stream: _allowedStream,
+        initialData: _cachedVoters,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+          if (snapshot.hasData) {
+            _cachedVoters = snapshot.data;
+          }
+          final data = snapshot.data ?? _cachedVoters;
+          if (data == null && snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final all = snapshot.data ?? [];
+          final all = data ?? [];
           final votedCount = all.where((v) => v.hasVoted).length;
           final pendingCount = all.length - votedCount;
 

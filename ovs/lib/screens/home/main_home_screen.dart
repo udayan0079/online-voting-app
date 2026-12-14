@@ -31,6 +31,37 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   int _tabIndex = 0;
   final _searchCodeCtrl = TextEditingController();
 
+  Stream<List<ElectionModel>>? _joinedStream;
+  Stream<List<ElectionModel>>? _hostedStream;
+  String? _cachedUserKey;
+  List<ElectionModel>? _cachedJoined;
+  List<ElectionModel>? _cachedHosted;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final user = Provider.of<AuthProvider>(context).currentUser;
+    if (user != null) {
+      final key = '${user.uid}_${user.memberId}';
+      if (_cachedUserKey != key) {
+        _cachedUserKey = key;
+        final electionProvider = Provider.of<ElectionProvider>(context, listen: false);
+        _joinedStream = electionProvider.streamJoinedElections(user);
+        _hostedStream = electionProvider.streamHostedElections(user);
+      }
+    }
+  }
+
+  void _refreshStreamsSilently() {
+    final user = Provider.of<AuthProvider>(context, listen: false).currentUser;
+    if (user == null) return;
+    final electionProvider = Provider.of<ElectionProvider>(context, listen: false);
+    setState(() {
+      _joinedStream = electionProvider.streamJoinedElections(user);
+      _hostedStream = electionProvider.streamHostedElections(user);
+    });
+  }
+
   @override
   void dispose() {
     _searchCodeCtrl.dispose();
@@ -358,11 +389,15 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   // TAB 1: SEARCH ELECTION BY CODE & LIVE PARTICIPATED POLLS
   // ---------------------------------------------------------------------------
   Widget _buildVoteTab(UserModel user) {
-    final electionProvider = Provider.of<ElectionProvider>(context);
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 36),
-      child: Column(
+    return RefreshIndicator(
+      onRefresh: () async {
+        _refreshStreamsSilently();
+        await Future.delayed(const Duration(milliseconds: 300));
+      },
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 36),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // User Verified ID Pill
@@ -467,28 +502,33 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.success,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    onPressed: electionProvider.isLoading ? null : _searchAndOpenElection,
-                    icon: electionProvider.isLoading
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                          )
-                        : const Icon(Icons.arrow_forward_rounded, size: 19),
-                    label: Text(
-                      electionProvider.isLoading ? 'Searching...' : 'Find & Open Live Election',
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-                    ),
-                  ),
+                Selector<ElectionProvider, bool>(
+                  selector: (_, provider) => provider.isLoading,
+                  builder: (context, isSearching, _) {
+                    return SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.success,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        onPressed: isSearching ? null : _searchAndOpenElection,
+                        icon: isSearching
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              )
+                            : const Icon(Icons.arrow_forward_rounded, size: 19),
+                        label: Text(
+                          isSearching ? 'Searching...' : 'Find & Open Live Election',
+                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
@@ -503,16 +543,21 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
           const SizedBox(height: 10),
 
           StreamBuilder<List<ElectionModel>>(
-            stream: electionProvider.streamJoinedElections(user),
+            stream: _joinedStream,
+            initialData: _cachedJoined,
             builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
+              if (snapshot.hasData) {
+                _cachedJoined = snapshot.data;
+              }
+              final list = snapshot.data ?? _cachedJoined;
+              if (list == null && snapshot.connectionState == ConnectionState.waiting) {
                 return const Padding(
                   padding: EdgeInsets.all(32),
                   child: Center(child: CircularProgressIndicator()),
                 );
               }
-              final list = snapshot.data ?? [];
-              if (list.isEmpty) {
+              final items = list ?? [];
+              if (items.isEmpty) {
                 return EmptyStateWidget(
                   icon: Icons.how_to_vote_outlined,
                   title: 'No Joined Elections Yet',
@@ -522,11 +567,12 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
                 );
               }
               return Column(
-                children: list.map((el) => _buildElectionCard(el, isHostView: false)).toList(),
+                children: items.map((el) => _buildElectionCard(el, isHostView: false)).toList(),
               );
             },
           ),
         ],
+      ),
       ),
     );
   }
@@ -535,78 +581,88 @@ class _MainHomeScreenState extends State<MainHomeScreen> {
   // TAB 2: HOST / CREATE ELECTIONS
   // ---------------------------------------------------------------------------
   Widget _buildHostTab(UserModel user) {
-    final electionProvider = Provider.of<ElectionProvider>(context);
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 86),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppTheme.border),
+    return RefreshIndicator(
+      onRefresh: () async {
+        _refreshStreamsSilently();
+        await Future.delayed(const Duration(milliseconds: 300));
+      },
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 86),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppTheme.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Host Any Election',
+                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: AppTheme.textMain),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Set up Company HR polls, University CR elections, or Club votes in minutes. You control exactly which Employee/Student IDs can vote.',
+                    style: TextStyle(fontSize: 12.5, color: AppTheme.textMuted, height: 1.4),
+                  ),
+                  const SizedBox(height: 14),
+                  CustomButton(
+                    text: 'Create New Election & Code',
+                    icon: Icons.add_circle_outline_rounded,
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const CreateElectionScreen()),
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Host Any Election',
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: AppTheme.textMain),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Set up Company HR polls, University CR elections, or Club votes in minutes. You control exactly which Employee/Student IDs can vote.',
-                  style: TextStyle(fontSize: 12.5, color: AppTheme.textMuted, height: 1.4),
-                ),
-                const SizedBox(height: 14),
-                CustomButton(
-                  text: 'Create New Election & Code',
-                  icon: Icons.add_circle_outline_rounded,
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const CreateElectionScreen()),
-                    );
-                  },
-                ),
-              ],
+
+            const SizedBox(height: 22),
+            const Text(
+              'ELECTIONS CREATED BY YOU',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppTheme.textMuted, letterSpacing: 0.6),
             ),
-          ),
+            const SizedBox(height: 10),
 
-          const SizedBox(height: 22),
-          const Text(
-            'ELECTIONS CREATED BY YOU',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppTheme.textMuted, letterSpacing: 0.6),
-          ),
-          const SizedBox(height: 10),
-
-          StreamBuilder<List<ElectionModel>>(
-            stream: electionProvider.streamHostedElections(user),
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Center(child: CircularProgressIndicator()),
+            StreamBuilder<List<ElectionModel>>(
+              stream: _hostedStream,
+              initialData: _cachedHosted,
+              builder: (context, snapshot) {
+                if (snapshot.hasData) {
+                  _cachedHosted = snapshot.data;
+                }
+                final list = snapshot.data ?? _cachedHosted;
+                if (list == null && snapshot.connectionState == ConnectionState.waiting) {
+                  return const Padding(
+                    padding: EdgeInsets.all(32),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                final items = list ?? [];
+                if (items.isEmpty) {
+                  return EmptyStateWidget(
+                    icon: Icons.campaign_outlined,
+                    title: 'No Hosted Elections Yet',
+                    subtitle: 'Tap "Create New Election & Code" above to generate a live voting code.',
+                  );
+                }
+                return Column(
+                  children: items.map((el) => _buildElectionCard(el, isHostView: true)).toList(),
                 );
-              }
-              final list = snapshot.data ?? [];
-              if (list.isEmpty) {
-                return EmptyStateWidget(
-                  icon: Icons.campaign_outlined,
-                  title: 'No Hosted Elections Yet',
-                  subtitle: 'Tap "Create New Election & Code" above to generate a live voting code.',
-                );
-              }
-              return Column(
-                children: list.map((el) => _buildElectionCard(el, isHostView: true)).toList(),
-              );
-            },
-          ),
-        ],
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

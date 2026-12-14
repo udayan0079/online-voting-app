@@ -31,6 +31,14 @@ class _CountdownTimerWidgetState extends State<CountdownTimerWidget> {
     });
   }
 
+  @override
+  void didUpdateWidget(covariant CountdownTimerWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.targetTime != widget.targetTime) {
+      _calculateRemaining();
+    }
+  }
+
   void _calculateRemaining() {
     final diff = widget.targetTime.difference(DateTime.now());
     if (diff.isNegative) {
